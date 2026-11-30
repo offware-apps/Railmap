@@ -58,7 +58,7 @@ Booking always happens on [SNCF Connect](https://www.sncf-connect.com/). Railmap
 
 ## Getting started
 
-You need Node 20 or later and npm. CI runs Node 22.
+You need Node 22.12 or later and npm, and Node 24 to build the Android app. CI runs Node 24.
 
 ```bash
 git clone https://github.com/offware-apps/Railmap.git

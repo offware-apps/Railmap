@@ -465,7 +465,9 @@ describe("app (jsdom smoke)", () => {
   });
 
   it("opens the date picker to keyboard focus and navigates the grid with arrows", () => {
-    const root = setup("");
+    // The tour plan shows the DATE field; the Trip tab hides it behind its calendar, and
+    // a hidden trigger cannot take focus back.
+    const root = setup(`?mode=tour&cities=${encodeURIComponent("LYON (intramuros)")}`);
     const trigger = root.querySelector<HTMLElement>(".dp-trigger");
     expect(trigger).not.toBeNull();
     trigger!.click();
