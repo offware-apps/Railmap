@@ -687,8 +687,14 @@ await scenario(
     assert(urlParam(page, "from"), "Back with a dialog open left the results page");
     assert((await $count(page, "article.journey")) > 0, "Back with a dialog open re-rendered the page empty");
     await openDialog();
+    // Close pops the dialog's history entry asynchronously, and goBack() steps back from the
+    // browser's current entry: until that pop lands, both would land on the results page.
+    const cdp = await page.createCDPSession();
+    const entryIndex = async () => (await cdp.send("Page.getNavigationHistory")).currentIndex;
+    const dialogEntry = await entryIndex();
     await page.click("dialog[open] .modal-close");
     assert(await until(async () => (await $count(page, "dialog[open]")) === 0), "the Close button did not close the dialog");
+    assert(await until(async () => (await entryIndex()) < dialogEntry), "the Close button left the dialog's history entry");
     await page.goBack();
     assert(await until(async () => !urlParam(page, "from")), `one Back after closing did not reach the form (${page.url()})`);
   },
