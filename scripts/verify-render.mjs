@@ -16,6 +16,7 @@ import { join, extname } from "node:path";
 import { tmpdir } from "node:os";
 import chromium from "@sparticuz/chromium";
 import puppeteer from "puppeteer-core";
+import { NON_BOOKABLE_PATTERNS } from "../src/config.ts";
 
 const DIST = join(process.cwd(), "dist");
 const TYPES = {
@@ -140,6 +141,12 @@ const snapshot = JSON.parse(readFileSync(join(DIST, "data", "tgvmax.json"), "utf
 const runs = (o, d) =>
   new Set(snapshot.filter((t) => t.origine === o && t.destination === d && t.date >= TOMORROW).map((t) => t.date));
 const viaDate = (o, hub, d) => [...runs(o, hub)].filter((day) => runs(hub, d).has(day)).sort()[0] ?? DATE;
+// A train into Roissy CDG on the first day, from tomorrow on, that has one: no single origin has one
+// every month. Origins the app hides, such as Brussels, are left out.
+const hidden = (id) => NON_BOOKABLE_PATTERNS.some((p) => id.toLowerCase().includes(p));
+const toAirport = snapshot
+  .filter((t) => t.destination === CDG && t.origine !== CDG && !hidden(t.origine) && t.date >= TOMORROW)
+  .sort((a, b) => a.date.localeCompare(b.date))[0] ?? { origine: VAL, date: DATE };
 const PARIS = "PARIS (intramuros)", LYON = "LYON (intramuros)", BDX = "BORDEAUX ST JEAN", TLS = "TOULOUSE MATABIAU";
 const textPages = [
   {
@@ -164,7 +171,7 @@ const textPages = [
   {
     name: "browse",
     width: 1100,
-    url: `${BASE}?mode=from&from=${L(VAL)}&date=${[...runs(VAL, CDG)].sort()[0] ?? DATE}`,
+    url: `${BASE}?mode=from&from=${L(toAirport.origine)}&date=${toAirport.date}`,
     must: ".stn-airport",
   },
 ];
