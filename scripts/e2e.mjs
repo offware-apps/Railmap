@@ -74,26 +74,24 @@ try {
   TRAINS = Array.isArray(raw) ? raw : raw.trains || [];
 } catch {}
 
-// The round-trip scenario needs a REAL outbound journey on the chosen day: the return
-// availability calendar only renders once the outbound produced at least one journey.
-// Free-MAX availability is spotty day-to-day in the committed snapshot (some dates have
-// no Paris→Lyon at all), so a blind now+5d would land on an empty day and flake. Pick,
-// instead, the first snapshot date that actually has a Paris→Lyon MAX outbound — and its
-// next day for the return — so the scenario is deterministic against whatever snapshot
-// is committed. Falls back to the plain now+5d dates if the data can't be read.
+// The round-trip scenarios need real trains both ways: the return calendar only renders once
+// the outbound has a journey, and the trip's ticket only once the return has one too. Free
+// seats are spotty day to day, so pick the first snapshot day with a Paris→Lyon seat and a
+// Lyon→Paris seat the day after. With no such pair, the first Paris→Lyon day still serves the
+// one-way scenarios; with no Paris→Lyon seat at all, now+5d.
 function pickRoundTripDates() {
   const today = new Date().toISOString().slice(0, 10);
-  const days = [
-    ...new Set(
+  const days = (from, to) =>
+    new Set(
       TRAINS
-        .filter((t) => t.origine === P && t.destination === L && t.od_happy_card === "OUI" && t.date >= today)
+        .filter((t) => t.origine === from && t.destination === to && t.od_happy_card === "OUI" && t.date >= today)
         .map((t) => t.date),
-    ),
-  ].sort();
-  if (!days.length) return [DATE, DATE2];
-  const out = days[0];
-  const next = new Date(`${out}T00:00:00Z`).getTime() + 86_400_000;
-  return [out, new Date(next).toISOString().slice(0, 10)];
+    );
+  const nextDay = (day) => new Date(Date.parse(day) + 86_400_000).toISOString().slice(0, 10);
+  const back = days(L, P);
+  const outbound = [...days(P, L)].sort();
+  const out = outbound.find((day) => back.has(nextDay(day))) ?? outbound[0];
+  return out ? [out, nextDay(out)] : [DATE, DATE2];
 }
 const [RT_DATE, RT_DATE2] = pickRoundTripDates();
 
@@ -677,6 +675,8 @@ await scenario(
     await fillDate(page, RT_DATE);
     await clickSearch(page);
     assert(await until(async () => (await $count(page, "article.journey")) > 0), "precondition: no Paris → Lyon results");
+    // The results drawer slides in as a view transition, which takes every click until it ends.
+    assert(await until(() => page.evaluate(() => !document.activeViewTransition)), "the drawer's transition never ended");
     const openDialog = async () => {
       await page.keyboard.press("?");
       assert(await until(async () => (await $count(page, "dialog[open]")) === 1), "the help dialog did not open");
@@ -791,16 +791,20 @@ await scenario(
         el.dispatchEvent(e);
         return e.defaultPrevented;
       }, type, init);
-    // Let the results' fit-to-route settle first.
-    let last = -1;
-    await until(async () => { const z = await zoom(); const same = z === last; last = z; await sleep(400); return same; });
-    const z0 = await zoom();
+    // Leaflet animates a zoom, so read the level once it holds still: after the results'
+    // fit-to-route, and between the two pinches.
+    const settledZoom = async () => {
+      let last = -1;
+      await until(async () => { const z = await zoom(); const same = z === last; last = z; await sleep(400); return same; });
+      return last;
+    };
+    const z0 = await settledZoom();
     assert(!(await fire("wheel", { deltaY: 100 })), "a plain wheel over the map no longer scrolls the page");
     let kept = true;
     for (let i = 0; i < 10; i++) kept = (await fire("wheel", { deltaY: -10, ctrlKey: true })) && kept;
     assert(kept, "a trackpad pinch on the map was left to zoom the page");
     assert(await until(async () => (await zoom()) > z0), "a trackpad pinch did not zoom the map in");
-    const z1 = await zoom();
+    const z1 = await settledZoom();
     assert(await fire("gesturestart", { scale: 1 }), "a Safari pinch on the map was left to zoom the page");
     await fire("gesturechange", { scale: 0.4 });
     await fire("gestureend", { scale: 0.4 });
