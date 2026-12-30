@@ -6,7 +6,7 @@ export const SNCF_API_URL =
 export const HUB_STATIONS: string[] = [
   "PARIS (intramuros)",
   "LYON (intramuros)",
-  "LILLE",
+  "LILLE (intramuros)",
   "MARSEILLE ST CHARLES",
   "BORDEAUX ST JEAN",
   "RENNES",
