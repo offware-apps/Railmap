@@ -43,7 +43,7 @@ describe("StationRegistry.search", () => {
 
   it("is accent-insensitive", () => {
     const ids = registry.search("nimes").map((s) => s.id);
-    expect(ids).toContain("NIMES");
+    expect(ids).toContain("NIMES CENTRE");
   });
 
   it("matches aliases", () => {
@@ -95,12 +95,26 @@ describe("StationRegistry.addMissing", () => {
   });
 
   it("dedupes label collisions, preferring the id present in the dataset", () => {
-    const r = new StationRegistry(stationData as Station[]);
-    // The curated registry has id "LILLE"; a dataset variant renders the same.
+    // A registry id the dataset lacks, and the dataset's own id, render the same.
+    const r = new StationRegistry([{ id: "LILLE", label: "Lille", lat: 50.6376, lng: 3.0753 }]);
     r.addMissing(["LILLE (intramuros)"]);
     const lilles = r.list().filter((s) => s.label === "Lille");
     expect(lilles).toHaveLength(1);
     expect(lilles[0]!.id).toBe("LILLE (intramuros)"); // the bookable one wins
+  });
+
+  it.each([
+    ["Nîmes", "NIMES CENTRE"],
+    ["Metz", "METZ VILLE"],
+    ["Valence TGV", "VALENCE TGV AUVERGNE RHONE ALPES"],
+    ["CDG", "AEROPORT ROISSY CDG 2 TGV"],
+    ["Lille Flandres", "LILLE (intramuros)"],
+  ])("typing %s picks the station SNCF calls %s", (typed, id) => {
+    const r = new StationRegistry(stationData as Station[]);
+    const known = r.all().length;
+    r.addMissing([id]);
+    expect(r.resolve(typed)).toBe(id);
+    expect(r.all()).toHaveLength(known); // no second, trainless entry beside it
   });
 });
 

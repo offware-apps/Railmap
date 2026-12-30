@@ -417,6 +417,17 @@ describe("findJourneys multi-hop (2 changes)", () => {
   });
 });
 
+describe("findJourneys through the default hubs", () => {
+  it("changes trains at Lille, under the name the SNCF data uses", () => {
+    const viaLille = normalizeRecords([
+      { date: "2026-07-01", origine: "DUNKERQUE", destination: "LILLE (intramuros)", heure_depart: "08:00", heure_arrivee: "08:35", train_no: "1", od_happy_card: "OUI" },
+      { date: "2026-07-01", origine: "LILLE (intramuros)", destination: "LYON (intramuros)", heure_depart: "09:10", heure_arrivee: "12:10", train_no: "2", od_happy_card: "OUI" },
+    ] as RawRecord[]);
+    const js = findJourneys(viaLille, "DUNKERQUE", "LYON (intramuros)", "2026-07-01", { maxConnections: 1 });
+    expect(js.map((j) => j.hubs)).toEqual([["LILLE (intramuros)"]]);
+  });
+});
+
 describe("findJourneys across midnight", () => {
   const overnight = normalizeRecords([
     { date: "2026-08-01", origine: "NANTES", destination: "LYON (intramuros)", heure_depart: "23:00", heure_arrivee: "00:30", train_no: "T1", od_happy_card: "OUI" },
